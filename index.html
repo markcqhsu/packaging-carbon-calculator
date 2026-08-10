@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>包材減碳效益計算機</title>
+<style>
+  :root{
+    --bg:#f4f6f5;
+    --card:#ffffff;
+    --primary:#1f7a53;
+    --primary-dark:#155c3d;
+    --text:#1c2a24;
+    --muted:#6b7a72;
+    --border:#dde5e1;
+    --accent:#eaf5ef;
+    --danger:#b3401f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  header{margin-bottom:20px;}
+  h1{font-size:1.5rem;margin:0 0 4px;color:var(--primary-dark);}
+  .subtitle{color:var(--muted);font-size:0.9rem;}
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:20px;
+    margin-bottom:20px;
+  }
+  .tabs{display:flex;gap:8px;margin-bottom:20px;}
+  .tab-btn{
+    flex:1;
+    padding:12px 10px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--card);
+    color:var(--text);
+    font-size:0.95rem;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .tab-btn.active{
+    background:var(--primary);
+    border-color:var(--primary);
+    color:#fff;
+  }
+  label{
+    display:block;
+    font-size:0.85rem;
+    font-weight:600;
+    margin:14px 0 6px;
+    color:var(--text);
+  }
+  select, input[type=number]{
+    width:100%;
+    padding:10px 12px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    font-size:1rem;
+    background:#fff;
+    color:var(--text);
+  }
+  .hint{font-size:0.78rem;color:var(--muted);margin-top:4px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .coef-preview{
+    margin-top:10px;
+    font-size:0.85rem;
+    background:var(--accent);
+    border-radius:8px;
+    padding:10px 12px;
+    color:var(--primary-dark);
+  }
+  button.calc{
+    margin-top:20px;
+    width:100%;
+    padding:14px;
+    border:none;
+    border-radius:10px;
+    background:var(--primary);
+    color:#fff;
+    font-size:1.05rem;
+    font-weight:700;
+    cursor:pointer;
+  }
+  button.calc:active{background:var(--primary-dark);}
+  .result{
+    margin-top:20px;
+    border-top:2px dashed var(--border);
+    padding-top:16px;
+    display:none;
+  }
+  .result.show{display:block;}
+  .result-main{
+    text-align:center;
+    padding:18px;
+    background:var(--accent);
+    border-radius:10px;
+    margin-bottom:14px;
+  }
+  .result-main .num{
+    font-size:2.2rem;
+    font-weight:800;
+    color:var(--primary-dark);
+  }
+  .result-main .unit{font-size:1rem;color:var(--primary-dark);margin-left:4px;}
+  .result-main .label{font-size:0.85rem;color:var(--muted);margin-top:2px;}
+  table.detail{width:100%;border-collapse:collapse;font-size:0.88rem;}
+  table.detail td{padding:7px 4px;border-bottom:1px solid var(--border);}
+  table.detail td:first-child{color:var(--muted);}
+  table.detail td:last-child{text-align:right;font-weight:600;}
+  .error{color:var(--danger);font-size:0.85rem;margin-top:10px;display:none;}
+  .error.show{display:block;}
+  .note{
+    font-size:0.78rem;
+    color:var(--muted);
+    line-height:1.6;
+    background:#fbfaf6;
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px 16px;
+  }
+  .note b{color:var(--text);}
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:0.75rem;
+    margin-top:30px;
+  }
+  .version-badge{
+    display:inline-block;
+    background:var(--border);
+    color:var(--muted);
+    border-radius:20px;
+    padding:2px 10px;
+    font-size:0.72rem;
+    margin-left:8px;
+    vertical-align:middle;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>包材減碳效益計算機 <span class="version-badge">v1.0.0</span></h1>
+    <div class="subtitle">評估包材改善方案（輕量化 / 材料或工法替代）的溫室氣體減量效益</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-mode="light" onclick="switchMode('light')">輕量化計算</button>
+    <button class="tab-btn" data-mode="sub" onclick="switchMode('sub')">材料 / 工法替代計算</button>
+  </div>
+
+  <!-- 輕量化模式 -->
+  <div class="card" id="panel-light">
+    <label>適用品項</label>
+    <select id="light-item" onchange="onLightItemChange()">
+      <option value="pet" data-coef="2.15">PET 瓶身 / 瓶口（原料係數 2.15 kgCO₂e/kg）</option>
+      <option value="hdpe" data-coef="2.21">HDPE 塑蓋（原料係數 2.21 kgCO₂e/kg）</option>
+      <option value="custom">自訂材料（手動輸入係數）</option>
+    </select>
+    <div class="hint" id="light-coef-hint"></div>
+
+    <div id="light-custom-coef" style="display:none;">
+      <label>自訂材料碳排放係數 (kgCO₂e / kg)</label>
+      <input type="number" id="light-coef-custom" step="0.01" placeholder="例如 2.15">
+    </div>
+
+    <div class="row2">
+      <div>
+        <label>減重前重量 (g/支)</label>
+        <input type="number" id="light-before" step="0.01" placeholder="例如 28.5">
+      </div>
+      <div>
+        <label>減重後重量 (g/支)</label>
+        <input type="number" id="light-after" step="0.01" placeholder="例如 26.5">
+      </div>
+    </div>
+
+    <label>年出貨數量 (支)</label>
+    <input type="number" id="light-qty" step="1" placeholder="例如 4270000">
+
+    <label>每箱支數（選填，用於換算箱數）</label>
+    <input type="number" id="light-per-box" step="1" placeholder="例如 24">
+
+    <button class="calc" onclick="calcLight()">計算減碳效益</button>
+    <div class="error" id="light-error"></div>
+
+    <div class="result" id="light-result">
+      <div class="result-main">
+        <span class="num" id="light-total-co2">-</span><span class="unit">tCO₂e</span>
+        <div class="label">預估減碳效益</div>
+      </div>
+      <table class="detail">
+        <tr><td>每支減重</td><td id="light-out-diff">-</td></tr>
+        <tr><td>減重比例</td><td id="light-out-pct">-</td></tr>
+        <tr><td>原料減量</td><td id="light-out-mass">-</td></tr>
+        <tr><td>換算箱數</td><td id="light-out-box">-</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- 替代模式 -->
+  <div class="card" id="panel-sub" style="display:none;">
+    <label>適用情境</label>
+    <select id="sub-item" onchange="onSubItemChange()">
+      <option value="rpet" data-old="2.15" data-new="0.45" data-unit="kg">PET → rPET 再生料替代（原生 2.15 / 再生 0.45 kgCO₂e/kg，單位：公斤）</option>
+      <option value="label" data-old="20.9" data-new="10.34" data-unit="張">標籤印刷：凹版 → 柔版（20.9 / 10.34 gCO₂e/張，單位：張）</option>
+      <option value="custom">自訂情境（手動輸入係數與單位）</option>
+    </select>
+    <div class="hint" id="sub-coef-hint"></div>
+
+    <div class="row2" id="sub-custom-coef" style="display:none;">
+      <div>
+        <label>原方案係數</label>
+        <input type="number" id="sub-old-custom" step="0.01" placeholder="例如 2.15">
+      </div>
+      <div>
+        <label>新方案係數</label>
+        <input type="number" id="sub-new-custom" step="0.01" placeholder="例如 0.45">
+      </div>
+    </div>
+    <div id="sub-custom-unit" style="display:none;">
+      <label>係數單位</label>
+      <select id="sub-unit-custom">
+        <option value="kg">kgCO₂e / 公斤（總用量請輸入公斤）</option>
+        <option value="g">gCO₂e / 張（總用量請輸入張數）</option>
+      </select>
+    </div>
+
+    <label id="sub-qty-label">總使用量（公斤）</label>
+    <input type="number" id="sub-qty" step="0.01" placeholder="例如 58320">
+    <div class="hint" id="sub-qty-hint"></div>
+
+    <button class="calc" onclick="calcSub()">計算減碳效益</button>
+    <div class="error" id="sub-error"></div>
+
+    <div class="result" id="sub-result">
+      <div class="result-main">
+        <span class="num" id="sub-total-co2">-</span><span class="unit">tCO₂e</span>
+        <div class="label">預估減碳效益</div>
+      </div>
+      <table class="detail">
+        <tr><td>係數差值</td><td id="sub-out-diff">-</td></tr>
+        <tr><td>總用量</td><td id="sub-out-qty">-</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>計算方式說明：</b><br>
+    ‧ 輕量化：(減重前重量－減重後重量) × 出貨支數 ÷ 1000 × 材料碳排放係數<br>
+    ‧ 材料/工法替代：總使用量 ×（原方案係數－新方案係數）<br><br>
+    <b>提醒：</b>本工具僅估算「原料生產階段」的碳排放差異，未包含吹瓶/成型製程、運輸及其他生命週期階段，實際數據仍應以正式碳盤查結果為準。已知係數如有更新請至程式碼內調整或改用自訂欄位輸入。
+  </div>
+
+  <footer>包材減碳效益計算機 &middot; 內部業務輔助工具</footer>
+</div>
+
+<script>
+function switchMode(mode){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.mode===mode));
+  document.getElementById('panel-light').style.display = mode==='light' ? 'block':'none';
+  document.getElementById('panel-sub').style.display = mode==='sub' ? 'block':'none';
+}
+
+function onLightItemChange(){
+  const sel = document.getElementById('light-item');
+  const opt = sel.options[sel.selectedIndex];
+  const isCustom = sel.value === 'custom';
+  document.getElementById('light-custom-coef').style.display = isCustom ? 'block':'none';
+  document.getElementById('light-coef-hint').textContent = isCustom
+    ? '請輸入自訂材料的碳排放係數'
+    : `目前使用係數：${opt.dataset.coef} kgCO₂e/kg`;
+}
+
+function onSubItemChange(){
+  const sel = document.getElementById('sub-item');
+  const opt = sel.options[sel.selectedIndex];
+  const isCustom = sel.value === 'custom';
+  document.getElementById('sub-custom-coef').style.display = isCustom ? 'grid':'none';
+  document.getElementById('sub-custom-unit').style.display = isCustom ? 'block':'none';
+
+  const qtyLabel = document.getElementById('sub-qty-label');
+  const qtyHint = document.getElementById('sub-qty-hint');
+  const hint = document.getElementById('sub-coef-hint');
+
+  if(isCustom){
+    hint.textContent = '請輸入原方案與新方案的碳排放係數，並選擇對應單位';
+    qtyLabel.textContent = '總使用量';
+    qtyHint.textContent = '單位需與上方選擇的係數單位一致';
+  } else {
+    const unit = opt.dataset.unit;
+    hint.textContent = `原方案係數 ${opt.dataset.old} / 新方案係數 ${opt.dataset.new}（單位：${unit === 'kg' ? 'kgCO₂e/公斤' : 'gCO₂e/張'}）`;
+    qtyLabel.textContent = unit === 'kg' ? '總使用量（公斤）' : '總使用量（張數）';
+    qtyHint.textContent = unit === 'kg' ? '例如：使用的 rPET 總重量' : '例如：標籤總印刷張數';
+  }
+}
+
+function fmt(n, digits){
+  return Number(n).toLocaleString('zh-Hant-TW', {maximumFractionDigits: digits, minimumFractionDigits: 0});
+}
+
+function calcLight(){
+  const errorEl = document.getElementById('light-error');
+  const resultEl = document.getElementById('light-result');
+  errorEl.classList.remove('show');
+  resultEl.classList.remove('show');
+
+  const sel = document.getElementById('light-item');
+  const isCustom = sel.value === 'custom';
+  const coef = isCustom
+    ? parseFloat(document.getElementById('light-coef-custom').value)
+    : parseFloat(sel.options[sel.selectedIndex].dataset.coef);
+
+  const before = parseFloat(document.getElementById('light-before').value);
+  const after = parseFloat(document.getElementById('light-after').value);
+  const qty = parseFloat(document.getElementById('light-qty').value);
+  const perBox = parseFloat(document.getElementById('light-per-box').value);
+
+  if(isNaN(coef) || isNaN(before) || isNaN(after) || isNaN(qty)){
+    errorEl.textContent = '請完整填寫必要欄位（材料係數、減重前後重量、出貨數量）';
+    errorEl.classList.add('show');
+    return;
+  }
+  if(after >= before){
+    errorEl.textContent = '減重後重量必須小於減重前重量';
+    errorEl.classList.add('show');
+    return;
+  }
+  if(qty <= 0){
+    errorEl.textContent = '出貨數量必須大於 0';
+    errorEl.classList.add('show');
+    return;
+  }
+
+  const diff = before - after;
+  const pct = diff / before * 100;
+  const massKg = diff * qty / 1000;
+  const co2Kg = massKg * coef;
+  const co2Ton = co2Kg / 1000;
+  const boxes = (!isNaN(perBox) && perBox > 0) ? qty / perBox : null;
+
+  document.getElementById('light-total-co2').textContent = fmt(co2Ton, 2);
+  document.getElementById('light-out-diff').textContent = `${fmt(diff,2)} g/支`;
+  document.getElementById('light-out-pct').textContent = `${fmt(pct,1)}%`;
+  document.getElementById('light-out-mass').textContent = `${fmt(massKg,1)} kg`;
+  document.getElementById('light-out-box').textContent = boxes !== null ? `約 ${fmt(boxes,0)} 箱` : '未提供每箱支數';
+
+  resultEl.classList.add('show');
+}
+
+function calcSub(){
+  const errorEl = document.getElementById('sub-error');
+  const resultEl = document.getElementById('sub-result');
+  errorEl.classList.remove('show');
+  resultEl.classList.remove('show');
+
+  const sel = document.getElementById('sub-item');
+  const isCustom = sel.value === 'custom';
+  let oldCoef, newCoef, unit;
+
+  if(isCustom){
+    oldCoef = parseFloat(document.getElementById('sub-old-custom').value);
+    newCoef = parseFloat(document.getElementById('sub-new-custom').value);
+    unit = document.getElementById('sub-unit-custom').value;
+  } else {
+    const opt = sel.options[sel.selectedIndex];
+    oldCoef = parseFloat(opt.dataset.old);
+    newCoef = parseFloat(opt.dataset.new);
+    unit = opt.dataset.unit;
+  }
+
+  const qty = parseFloat(document.getElementById('sub-qty').value);
+
+  if(isNaN(oldCoef) || isNaN(newCoef) || isNaN(qty)){
+    errorEl.textContent = '請完整填寫必要欄位（係數、總使用量）';
+    errorEl.classList.add('show');
+    return;
+  }
+  if(oldCoef <= newCoef){
+    errorEl.textContent = '原方案係數應大於新方案係數，才會產生減碳效益';
+    errorEl.classList.add('show');
+    return;
+  }
+  if(qty <= 0){
+    errorEl.textContent = '總使用量必須大於 0';
+    errorEl.classList.add('show');
+    return;
+  }
+
+  const coefDiff = oldCoef - newCoef;
+  let co2Kg;
+  if(unit === 'kg'){
+    co2Kg = qty * coefDiff;
+  } else {
+    // g per unit (e.g. gCO2e/張) -> total g -> kg
+    co2Kg = (qty * coefDiff) / 1000;
+  }
+  const co2Ton = co2Kg / 1000;
+
+  document.getElementById('sub-total-co2').textContent = fmt(co2Ton, 2);
+  document.getElementById('sub-out-diff').textContent = unit === 'kg'
+    ? `${fmt(coefDiff,2)} kgCO₂e/kg`
+    : `${fmt(coefDiff,2)} gCO₂e/張`;
+  document.getElementById('sub-out-qty').textContent = unit === 'kg'
+    ? `${fmt(qty,1)} kg`
+    : `${fmt(qty,0)} 張`;
+
+  resultEl.classList.add('show');
+}
+
+// init
+onLightItemChange();
+onSubItemChange();
+</script>
+</body>
+</html>
